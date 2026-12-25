@@ -1,0 +1,212 @@
+[
+ {
+  "durationMs": 9562,
+  "cues": [
+   {
+    "start": 120,
+    "end": 1710,
+    "text": "AI makes me a better developer,"
+   },
+   {
+    "start": 1710,
+    "end": 3856,
+    "text": "and I don't care what the stopwatch says."
+   },
+   {
+    "start": 4096,
+    "end": 5778,
+    "text": "I start projects I used to avoid,"
+   },
+   {
+    "start": 5778,
+    "end": 7772,
+    "text": "and I finish the day with energy left."
+   },
+   {
+    "start": 8012,
+    "end": 9322,
+    "text": "That counts for something."
+   }
+  ]
+ },
+ {
+  "durationMs": 15015,
+  "cues": [
+   {
+    "start": 120,
+    "end": 1209,
+    "text": "Lovely feeling."
+   },
+   {
+    "start": 1449,
+    "end": 2437,
+    "text": "Let's test it."
+   },
+   {
+    "start": 2677,
+    "end": 5985,
+    "text": "METR gave 16 experienced developers 246"
+   },
+   {
+    "start": 5985,
+    "end": 7351,
+    "text": "real issues."
+   },
+   {
+    "start": 7591,
+    "end": 10788,
+    "text": "With AI allowed, the work took 19% longer."
+   },
+   {
+    "start": 11028,
+    "end": 13509,
+    "text": "Afterwards they still believed they'd been"
+   },
+   {
+    "start": 13509,
+    "end": 14775,
+    "text": "about 20% faster."
+   }
+  ]
+ },
+ {
+  "durationMs": 11226,
+  "cues": [
+   {
+    "start": 120,
+    "end": 1883,
+    "text": "Those developers knew their projects"
+   },
+   {
+    "start": 1883,
+    "end": 2638,
+    "text": "inside out."
+   },
+   {
+    "start": 2878,
+    "end": 4513,
+    "text": "They were already the fastest person in"
+   },
+   {
+    "start": 4513,
+    "end": 5070,
+    "text": "the room."
+   },
+   {
+    "start": 5310,
+    "end": 7270,
+    "text": "Drop me into a codebase I've never seen,"
+   },
+   {
+    "start": 7270,
+    "end": 9345,
+    "text": "and that result might look very different."
+   },
+   {
+    "start": 9585,
+    "end": 10986,
+    "text": "METR says so too."
+   }
+  ]
+ },
+ {
+  "durationMs": 10213,
+  "cues": [
+   {
+    "start": 120,
+    "end": 883,
+    "text": "It might."
+   },
+   {
+    "start": 1123,
+    "end": 2883,
+    "text": "But look at the gap between the feeling"
+   },
+   {
+    "start": 2883,
+    "end": 3690,
+    "text": "and the clock."
+   },
+   {
+    "start": 3931,
+    "end": 5879,
+    "text": "If experts can't notice a slowdown while"
+   },
+   {
+    "start": 5879,
+    "end": 7948,
+    "text": "they're living it, then \"it feels faster\""
+   },
+   {
+    "start": 7948,
+    "end": 8841,
+    "text": "isn't evidence."
+   },
+   {
+    "start": 9081,
+    "end": 9973,
+    "text": "It's a mood."
+   }
+  ]
+ },
+ {
+  "durationMs": 11759,
+  "cues": [
+   {
+    "start": 120,
+    "end": 2467,
+    "text": "Moods matter when you do this for thirty years."
+   },
+   {
+    "start": 2707,
+    "end": 5421,
+    "text": "And those were early 2025 tools."
+   },
+   {
+    "start": 5661,
+    "end": 7775,
+    "text": "METR itself now says the results are out"
+   },
+   {
+    "start": 7775,
+    "end": 8422,
+    "text": "of date."
+   },
+   {
+    "start": 8662,
+    "end": 10580,
+    "text": "I'd rather learn the tools than wait for"
+   },
+   {
+    "start": 10580,
+    "end": 11519,
+    "text": "a perfect study."
+   }
+  ]
+ },
+ {
+  "durationMs": 8786,
+  "cues": [
+   {
+    "start": 120,
+    "end": 1471,
+    "text": "Then we agree on this much:"
+   },
+   {
+    "start": 1471,
+    "end": 2784,
+    "text": "measure it, don't guess."
+   },
+   {
+    "start": 3024,
+    "end": 5813,
+    "text": "Time one task with AI and one without."
+   },
+   {
+    "start": 6053,
+    "end": 8546,
+    "text": "So, honestly, which one do you think wins?"
+   }
+  ]
+ }
+]

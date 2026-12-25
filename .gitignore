@@ -1,0 +1,19 @@
+node_modules
+dist
+.env
+.env.*
+!.env.example
+.convex
+.vercel
+*.log
+.DS_Store
+
+# Only for the owner's computer
+MORNING_REPORT.md
+PLAN.md
+Connect Two Takes.cmd
+Start Two Takes.cmd
+scripts/connect.ps1
+.agents
+.claude
+skills-lock.json
