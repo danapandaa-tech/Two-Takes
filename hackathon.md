@@ -8,23 +8,23 @@
 - **Frontend:** Vercel
 - **Convex deployment:** https://greedy-egret-641.convex.cloud
 - **Components:** none
-- **Partner stack:** convex, firecrawl, assemblyai
+- **Partner stack:** convex, firecrawl, assemblyai, sentry
 - **Convex features:** schema, tables, indexes, queries, mutations, actions, scheduled functions, crons, file storage, realtime queries
 - **Auth:** none (guest sessions; WorkOS AuthKit is wired in but not switched on)
 - **AI models:** openrouter/auto, assemblyai-tts-1-1, assemblyai-stt-3-7, fabric-2.0
 - **Started:** 2026-12-25T11:26:54Z
-- **Last updated:** 2026-12-25T22:23:04Z
+- **Last updated:** 2026-12-25T22:33:44Z
 
 ## Partner evidence
 
 - **Convex:** database, file storage, scheduled render jobs, a rescue cron and live votes (`convex/schema.ts`, `convex/pipeline.ts`, `convex/render.ts`, `convex/crons.ts`, `convex/votes.ts`)
 - **Firecrawl:** reads the pasted link into clean text, run live (`convex/scrape.ts`)
 - **AssemblyAI:** gives the presenters their voices and times the captions, run live. It also transcribes spoken takes, which has only been tested with a stand-in (`convex/transcribe.ts`, `convex/lib/clips/veed.ts`)
+- **Sentry:** catches browser and server errors, run live on the public site. Each pipeline step also sends a timing, checked live for the page-reading step (`src/main.tsx`, `convex/lib/sentry.ts`)
 
 Wired in, but not yet run with a real key, so not counted in the stack above:
 
 - **WorkOS:** AuthKit sign-in when a client ID is set, guest sessions otherwise (`src/lib/session.tsx`, `convex/auth.config.ts`)
-- **Sentry:** browser and server errors plus spans for each pipeline step, on when a DSN is set (`src/main.tsx`, `convex/lib/sentry.ts`)
 - **Hedra:** optional clip service for voices, talking clips and generated portraits, used only when its key is set (`convex/lib/clips/hedra.ts`, `convex/lib/clips/index.ts`)
 
 ## Log
@@ -58,3 +58,8 @@ AssemblyAI voiced it and VEED filmed two turns, both on the first attempt. Added
 shared daily allowance for AI steps and put the app live on Convex and Vercel. The
 live site shows the filmed debate, and new debates there use stand-in clips
 (`convex/render.ts`, `convex/debates.ts`, `docs/test-debate.mp4`).
+
+### 2026-12-25
+Switched on Sentry for the live site and checked it with a test error in the browser,
+a real unreadable page on the server and a timed page read
+(`src/main.tsx`, `convex/lib/sentry.ts`).

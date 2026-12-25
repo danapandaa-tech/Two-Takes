@@ -4,7 +4,7 @@
 
 You give Two Takes an article and an opinion. It reads the page, writes a short debate, and films two presenters arguing it out: one makes your case, the other makes the strongest fair case against it. You get a split-screen video with captions, a share page, and a live vote on who won.
 
-Built for [Build Break](https://buildbreak.sh) with Convex, AssemblyAI and Firecrawl. WorkOS sign-in, Sentry and Hedra are wired in and switch on when their keys are added. Presenters are filmed by [VEED](https://api.veed.io) or [Hedra](https://www.hedra.com), whichever has a key. The build log is in [hackathon.md](hackathon.md).
+Built for [Build Break](https://buildbreak.sh) with Convex, AssemblyAI, Firecrawl and Sentry. WorkOS sign-in and Hedra are wired in and switch on when their keys are added. Presenters are filmed by [VEED](https://api.veed.io) or [Hedra](https://www.hedra.com), whichever has a key. The build log is in [hackathon.md](hackathon.md).
 
 ![Landing page with the example debate](docs/screens/landing.jpg)
 
