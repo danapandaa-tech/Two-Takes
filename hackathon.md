@@ -21,7 +21,7 @@
 - **Firecrawl:** reads the pasted link into clean text, run live (`convex/scrape.ts`)
 - **AssemblyAI:** gives the presenters their voices and times the captions, run live. It also transcribes spoken takes, which has only been tested with a stand-in (`convex/transcribe.ts`, `convex/lib/clips/veed.ts`)
 - **Sentry:** catches browser and server errors, run live on the public site. Each pipeline step also sends a timing, checked live for the page-reading step (`src/main.tsx`, `convex/lib/sentry.ts`)
-- **WorkOS:** AuthKit sign-in, checked by Convex, so each person's debates stay in their own library. A person has signed in and started a debate on the development copy, and the same setup is on the live site (`src/lib/session.tsx`, `convex/auth.config.ts`, `convex/lib/identity.ts`)
+- **WorkOS:** AuthKit sign-in, checked by Convex, so each person's debates stay in their own library. Run live on the public site (`src/lib/session.tsx`, `convex/auth.config.ts`, `convex/lib/identity.ts`)
 
 Wired in, but not yet run with a real key, so not counted in the stack above:
 
