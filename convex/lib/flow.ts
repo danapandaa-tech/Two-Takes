@@ -1,6 +1,7 @@
 import { ConvexError } from "convex/values";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
+import { dropFilmKeys } from "./filming";
 import { canMove, rollUp, type DebateStatus } from "../../shared/pipeline";
 
 export async function moveDebate(
@@ -12,6 +13,8 @@ export async function moveDebate(
   if (!canMove(debate.status, to)) {
     throw new ConvexError("That step isn't available right now. Refresh and try again.");
   }
+  // Filming is over, however it ended, so a visitor's key has no reason to stay.
+  if (to !== "rendering") await dropFilmKeys(ctx, debate._id);
   await ctx.db.patch("debates", debate._id, {
     ...(to === "failed" ? {} : { error: undefined, failedAt: undefined }),
     ...patch,

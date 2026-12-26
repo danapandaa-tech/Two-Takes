@@ -3,6 +3,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { internalMutation, internalQuery, mutation, type MutationCtx } from "./_generated/server";
 import { clipServiceName, cue } from "./schema";
+import { checkOwnKey, dropFilmKeys, filmingOf, ownKeyFor, type OwnKey } from "./lib/filming";
 import { ownDebate } from "./lib/identity";
 import { debateTurns, moveDebate, settle } from "./lib/flow";
 import { dailyCapCents, dailyStepCap, isLive, personCapCents, videoModel } from "./lib/providers";
@@ -11,12 +12,17 @@ import { estimateRenderCents, estimateTurnSeconds } from "../shared/formats";
 import { MAX_ATTEMPTS, MAX_POLLS, pollDelayMs } from "../shared/pipeline";
 import { distinctVoice } from "../shared/presenters";
 
+/** A visitor's own key, to film on their account instead of the app's. */
+export const ownKey = v.object({ service: clipServiceName, key: v.string() });
+
 export const start = mutation({
-  args: { id: v.id("debates"), guestKey: v.optional(v.string()) },
+  args: { id: v.id("debates"), ownKey: v.optional(ownKey), guestKey: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const d = await ownDebate(ctx, args.id, args.guestKey);
-    if (d.status !== "script") throw new ConvexError("The script isn't ready to render yet.");
-    await beginRender(ctx, d);
+    // A finished demo can still be filmed for real.
+    const redo = d.status === "ready" && args.ownKey !== undefined && d.mocked.includes("clips");
+    if (d.status !== "script" && !redo) throw new ConvexError("The script isn't ready to render yet.");
+    await beginRender(ctx, d, args.ownKey);
   },
 });
 
@@ -37,17 +43,19 @@ export async function reserve(ctx: MutationCtx, ownerId: string, cents: number) 
 }
 
 /** Reading, transcribing and writing cost a little each, so the whole app shares a daily allowance. */
-export async function countPaidStep(ctx: MutationCtx) {
+export async function countPaidStep(ctx: MutationCtx, steps = 1) {
   const day = new Date().toISOString().slice(0, 10);
   const row = await ctx.db.query("spend").withIndex("by_day_scope", (q) => q.eq("day", day).eq("scope", "steps")).unique();
-  const count = (row?.cents ?? 0) + 1;
+  const count = (row?.cents ?? 0) + steps;
   if (count > dailyStepCap()) throw new ConvexError("Two Takes has used up today's AI allowance. You can still watch and vote, or come back tomorrow.");
   if (row) await ctx.db.patch("spend", row._id, { cents: count });
   else await ctx.db.insert("spend", { day, scope: "steps", cents: count });
 }
 
-export async function beginRender(ctx: MutationCtx, d: Doc<"debates">) {
-  const live = isLive("clips");
+export async function beginRender(ctx: MutationCtx, d: Doc<"debates">, given?: OwnKey) {
+  const own = given && checkOwnKey(given);
+  const live = own !== undefined || isLive("clips");
+  const model = videoModel(own?.service);
   const you = d.youPresenterId && (await ctx.db.get("presenters", d.youPresenterId));
   const other = d.contrarianPresenterId && (await ctx.db.get("presenters", d.contrarianPresenterId));
   if (!you || !other) throw new ConvexError("Pick both presenters first.");
@@ -60,7 +68,7 @@ export async function beginRender(ctx: MutationCtx, d: Doc<"debates">) {
   const todo: { turn: Doc<"turns">; clipKey: string }[] = [];
   for (const turn of await debateTurns(ctx, d._id)) {
     const p = turn.speaker === "you" ? you : other;
-    const clipKey = [live ? videoModel() : "demo", p._id, p.imageId ?? "", voices[turn.speaker], turn.text].join("|");
+    const clipKey = [live ? model : "demo", p._id, p.imageId ?? "", voices[turn.speaker], turn.text].join("|");
     if (turn.status === "ready" && turn.clipKey === clipKey) continue;
     // A rematch or an identical line elsewhere may already have this exact clip.
     const same = live
@@ -84,9 +92,18 @@ export async function beginRender(ctx: MutationCtx, d: Doc<"debates">) {
     todo.push({ turn, clipKey });
   }
 
-  if (live) await reserve(ctx, d.ownerId, estimateRenderCents(todo.map((t) => t.turn.text), videoModel()));
+  await dropFilmKeys(ctx, d._id);
+  if (own) {
+    // Their account pays for the film, so our budget doesn't apply. The voices and caption
+    // timings still run on our AssemblyAI key, so those count towards the day's allowance.
+    if (todo.length > 0) {
+      await countPaidStep(ctx, todo.length);
+      await ctx.db.insert("filmKeys", { debateId: d._id, ...own });
+    }
+  } else if (live) await reserve(ctx, d.ownerId, estimateRenderCents(todo.map((t) => t.turn.text), model));
   await moveDebate(ctx, d, "rendering", {
     mocked: [...d.mocked.filter((p) => p !== "clips" && p !== "hedra"), ...(live ? [] : ["clips" as const])],
+    ownKeyService: own?.service,
     faceConsentAt: you.consentAt ?? other.consentAt,
   });
   for (const [i, { turn, clipKey }] of todo.entries()) {
@@ -153,6 +170,7 @@ export const turnContext = internalQuery({
       presenter: { imageId: p.imageId ?? null, presetId: p.presetId ?? p.standInPreset ?? null },
       voiceId: turn.speaker === "you" ? you.voiceId : distinctVoice(other.voiceId, you.voiceId),
       heat: d.heat ?? "spirited",
+      filming: await filmingOf(ctx, d),
     };
   },
 });
@@ -165,6 +183,7 @@ export const jobStarted = internalMutation({
     clipKey: v.optional(v.string()),
     externalId: v.string(),
     service: clipServiceName,
+    own: v.optional(v.boolean()),
     attempt: v.number(),
     /** The answer came straight back, so there is nothing to poll. */
     instant: v.optional(v.boolean()),
@@ -180,7 +199,12 @@ export const jobStarted = internalMutation({
 
 export const jobContext = internalQuery({
   args: { jobId: v.id("jobs") },
-  handler: async (ctx, args) => await ctx.db.get("jobs", args.jobId),
+  handler: async (ctx, args) => {
+    const job = await ctx.db.get("jobs", args.jobId);
+    if (!job) return null;
+    const key = job.own && job.debateId && job.service ? await ownKeyFor(ctx, job.debateId, job.service) : null;
+    return { job, key };
+  },
 });
 
 export const jobWaiting = internalMutation({

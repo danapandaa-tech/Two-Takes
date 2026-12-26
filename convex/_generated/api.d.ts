@@ -16,6 +16,7 @@ import type * as lib_clips_hedra from "../lib/clips/hedra.js";
 import type * as lib_clips_index from "../lib/clips/index.js";
 import type * as lib_clips_types from "../lib/clips/types.js";
 import type * as lib_clips_veed from "../lib/clips/veed.js";
+import type * as lib_filming from "../lib/filming.js";
 import type * as lib_flow from "../lib/flow.js";
 import type * as lib_identity from "../lib/identity.js";
 import type * as lib_providers from "../lib/providers.js";
@@ -46,6 +47,7 @@ declare const fullApi: ApiFromModules<{
   "lib/clips/index": typeof lib_clips_index;
   "lib/clips/types": typeof lib_clips_types;
   "lib/clips/veed": typeof lib_clips_veed;
+  "lib/filming": typeof lib_filming;
   "lib/flow": typeof lib_flow;
   "lib/identity": typeof lib_identity;
   "lib/providers": typeof lib_providers;

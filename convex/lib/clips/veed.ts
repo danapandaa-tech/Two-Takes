@@ -1,13 +1,13 @@
 "use node";
 import { AssemblyAI, TextToSpeechError } from "assemblyai";
-import { VIDEO_MODELS } from "../../../shared/formats";
+import { VIDEO_MODELS, type VideoModelId } from "../../../shared/formats";
 import { voiceById } from "../../../shared/presenters";
-import { videoModel } from "../providers";
-import { ClipError, type ClipMaker } from "./types";
+import { ClipError, without, type ClipMaker } from "./types";
 
 /**
  * VEED Fabric films a portrait and a voice recording. It doesn't make voices, so the lines
- * are spoken by AssemblyAI text-to-speech, on the key the app already uses for transcripts.
+ * are spoken by AssemblyAI text-to-speech, on the key the app already uses for transcripts,
+ * even when the filming is on a visitor's own VEED key.
  * Contract: https://api.veed.io/openapi.json
  */
 /** VEED_API_URL and ASSEMBLYAI_TTS_URL are only for running against a stand-in server in tests. */
@@ -35,13 +35,13 @@ const CODES: Record<string, { code: string; retryable: boolean }> = {
 };
 const translate = (code = "") => CODES[code] ?? { code: code.toUpperCase() || "UNKNOWN", retryable: false };
 
-async function call(path: string, body?: Record<string, unknown>): Promise<VeedJob> {
+async function call(key: string, path: string, body?: Record<string, unknown>): Promise<VeedJob> {
   let response: Response;
   try {
     response = await fetch(`${api()}${path}`, {
       method: body ? "POST" : "GET",
       headers: {
-        Authorization: `Bearer ${process.env.VEED_API_KEY}`,
+        Authorization: `Bearer ${key}`,
         "Content-Type": "application/json",
         // The links we send lead to people's photos, so keep them out of VEED's request log.
         "X-Veed-Store-IO": "0",
@@ -52,19 +52,19 @@ async function call(path: string, body?: Record<string, unknown>): Promise<VeedJ
   } catch (error) {
     // VEED has no way to recognise a repeat. If a submit got lost it may still be rendering,
     // so only the person decides to pay for another. Asking about a job again is always safe.
-    throw new ClipError(`VEED didn't answer: ${error}`, "UNAVAILABLE", !body);
+    throw new ClipError(without(key, `VEED didn't answer: ${error}`), "UNAVAILABLE", !body);
   }
   const answer = await response.json().catch(() => null);
   if (!response.ok) {
     const e = answer?.error;
     const known = translate(e?.code);
-    throw new ClipError(e?.message ?? `VEED answered ${response.status}`, known.code, known.retryable || (!body && response.status >= 500));
+    throw new ClipError(without(key, e?.message ?? `VEED answered ${response.status}`), known.code, known.retryable || (!body && response.status >= 500));
   }
   return answer.data;
 }
 
-export const veed: ClipMaker = {
-  models: () => ({ voice: VOICE_MODEL, video: VIDEO_MODELS[videoModel()].model }),
+export const veed = (key: string, film: VideoModelId): ClipMaker => ({
+  models: () => ({ voice: VOICE_MODEL, video: VIDEO_MODELS[film].model }),
 
   async startVoice({ text, voiceId }) {
     const client = new AssemblyAI({ apiKey: process.env.ASSEMBLYAI_API_KEY!, ttsBaseUrl: process.env.ASSEMBLYAI_TTS_URL || undefined });
@@ -82,19 +82,19 @@ export const veed: ClipMaker = {
   },
 
   async startVideo({ portrait, audio }) {
-    const { model, resolution } = VIDEO_MODELS[videoModel()];
+    const { model, resolution } = VIDEO_MODELS[film];
     const [image_url, audio_url] = await Promise.all([portrait.url(), audio.url()]);
     if (!process.env.VEED_API_URL && /^https?:\/\/(127\.|localhost)/.test(image_url)) {
       throw new ClipError("VEED can't fetch files from a local Convex backend", "LOCAL_BACKEND", false);
     }
-    const { job_id } = await call(`/v1/${model}`, { image_url, audio_url, resolution });
+    const { job_id } = await call(key, `/v1/${model}`, { image_url, audio_url, resolution });
     return `${model}/${job_id}`;
   },
 
   async check(id) {
-    const job = await call(`/v1/${id}`);
+    const job = await call(key, `/v1/${id}`);
     if (job.status === "PROCESSING") return { state: "running" };
     if (job.status === "COMPLETED" && job.result) return { state: "done", url: job.result.video.url };
     return { state: "failed", ...translate(job.error?.code ?? job.status) };
   },
-};
+});

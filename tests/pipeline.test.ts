@@ -127,6 +127,107 @@ describe("a debate from script to screen", () => {
     await expect(t.mutation(api.presenters.describe, asked)).rejects.toThrow(/VEED can't draw/);
   });
 
+  describe("filming on a visitor's own key", () => {
+    const KEY = "vp_a-visitors-own-key";
+    const veed = { service: "veed" as const, key: KEY };
+    const keys = (t: Awaited<ReturnType<typeof scripted>>["t"]) => t.run((ctx) => ctx.db.query("filmKeys").take(5));
+    const spent = (t: Awaited<ReturnType<typeof scripted>>["t"]) => t.run((ctx) => ctx.db.query("spend").take(9));
+    const firstTurn = async (t: Awaited<ReturnType<typeof scripted>>["t"]) => (await t.run((ctx) => ctx.db.query("turns").first()))!;
+    // The live site: no film key of ours, and nothing in our filming budget.
+    beforeEach(() => { vi.stubEnv("VEED_API_KEY", ""); vi.stubEnv("ASSEMBLYAI_API_KEY", "test"); vi.stubEnv("CLIP_PROVIDER", "veed"); vi.stubEnv("RENDER_DAILY_CAP_USD", "0"); });
+
+    async function filming() {
+      const { t, id } = await scripted();
+      await t.mutation(api.render.start, { id, ownKey: { ...veed, key: `  ${KEY}\n` }, ...me });
+      return { t, id };
+    }
+    async function failAll(t: Awaited<ReturnType<typeof scripted>>["t"], keep = 0) {
+      const turns = await t.run((ctx) => ctx.db.query("turns").take(9));
+      for (const [i, turn] of turns.entries()) {
+        if (i < keep) await t.run((ctx) => ctx.db.patch("turns", turn._id, { status: "ready" }));
+        else await t.mutation(internal.render.submitFailed, { turnId: turn._id, clipKey: turn.clipKey!, kind: "video", attempt: 1, error: "No credit", retryable: false });
+      }
+    }
+
+    it("films outside our budget, counts our voices, and gives the key to the film step only", async () => {
+      const { t, id } = await filming();
+      const turn = await firstTurn(t);
+      expect((await t.query(internal.render.turnContext, { turnId: turn._id, clipKey: turn.clipKey! }))?.filming).toEqual({ service: "veed", own: true, key: KEY });
+      expect((await spent(t)).map((s) => [s.scope, s.cents])).toEqual([["steps", 3]]);
+      const seen = await t.query(api.debates.get, { id, ...me });
+      expect(seen).toMatchObject({ status: "rendering", ownKeyService: "veed", mocked: ["llm"] });
+      expect(JSON.stringify([seen, await t.query(api.debates.mine, me), await t.query(api.status.providers)])).not.toContain(KEY);
+      const queued = await t.run((ctx) => ctx.db.system.query("_scheduled_functions").take(50));
+      expect(queued.length).toBeGreaterThan(0);
+      expect(JSON.stringify(queued)).not.toContain(KEY);
+    });
+
+    it("deletes the key when filming fails, is finished, gets stuck or is thrown away", async () => {
+      const failed = await filming();
+      expect(await keys(failed.t)).toHaveLength(1);
+      await failAll(failed.t);
+      expect((await failed.t.query(api.debates.get, { id: failed.id, ...me }))?.status).toBe("failed");
+      expect(await keys(failed.t)).toEqual([]);
+
+      const done = await filming();
+      const turns = await done.t.run((ctx) => ctx.db.query("turns").take(9));
+      for (const turn of turns) {
+        const clipId = await done.t.run((ctx) => ctx.storage.store(new Blob(["x"])));
+        const jobId = await done.t.mutation(internal.render.jobStarted, { kind: "video", turnId: turn._id, clipKey: turn.clipKey!, externalId: "e", service: "veed", own: true, attempt: 1, instant: true });
+        expect((await done.t.query(internal.render.jobContext, { jobId }))?.key).toBe(KEY);
+        await done.t.mutation(internal.render.clipReady, { jobId, clipId });
+      }
+      expect((await done.t.query(api.debates.get, { id: done.id, ...me }))?.status).toBe("ready");
+      expect(await keys(done.t)).toEqual([]);
+
+      const stuck = await filming();
+      vi.setSystemTime(Date.now() + 3_600_000);
+      await stuck.t.mutation(internal.pipeline.rescueStuck, {});
+      expect(await keys(stuck.t)).toEqual([]);
+
+      const binned = await filming();
+      await binned.t.mutation(api.debates.remove, { id: binned.id, ...me });
+      expect(await keys(binned.t)).toEqual([]);
+    });
+
+    it("never carries on with our key or our credit", async () => {
+      const { t, id } = await filming();
+      await failAll(t, 1);
+      await expect(t.mutation(api.debates.retry, { id, ...me })).rejects.toThrow(/Paste your key again/);
+      await t.mutation(api.debates.retry, { id, ownKey: veed, ...me });
+      expect((await t.query(api.debates.get, { id, ...me }))?.turns.map((x) => x.status)).toEqual(["ready", "queued", "queued"]);
+      // The key vanishes mid-film: the film step is told so, rather than handed ours.
+      await t.run(async (ctx) => { for (const k of await ctx.db.query("filmKeys").take(5)) await ctx.db.delete("filmKeys", k._id); });
+      const last = (await t.run((ctx) => ctx.db.query("turns").take(9)))[2];
+      expect((await t.query(internal.render.turnContext, { turnId: last._id, clipKey: last.clipKey! }))?.filming).toEqual({ service: "veed", own: true, key: null });
+    });
+
+    it("lets a debate with nothing filmed fall back to the free demo, and a demo be filmed for real", async () => {
+      const { t, id } = await filming();
+      await failAll(t);
+      await t.mutation(api.debates.retry, { id, ...me });
+      await finish(t);
+      expect(await t.query(api.debates.get, { id, ...me })).toMatchObject({ status: "ready", ownKeyService: null, mocked: ["llm", "clips"] });
+      await expect(t.mutation(api.render.start, { id, ...me })).rejects.toThrow(/isn't ready/);
+      await t.mutation(api.render.start, { id, ownKey: veed, ...me });
+      expect(await t.query(api.debates.get, { id, ...me })).toMatchObject({ status: "rendering", ownKeyService: "veed", mocked: ["llm"] });
+    });
+
+    it("turns away the wrong key, the wrong person and a spent allowance", async () => {
+      const { t, id } = await scripted();
+      const go = (ownKey: { service: "veed" | "hedra"; key: string }, who = me) => t.mutation(api.render.start, { id, ownKey, ...who });
+      await expect(go({ service: "hedra", key: KEY })).rejects.toThrow(/looks like a VEED key/);
+      await expect(go({ service: "veed", key: "id:secret-value" })).rejects.toThrow(/start with vp_/);
+      await expect(go({ service: "veed", key: "vp_two words here" })).rejects.toThrow(/Copy the whole key/);
+      await expect(go(veed, other)).rejects.toThrow(/couldn't find/);
+      vi.stubEnv("STEPS_DAILY_CAP", "2");
+      await expect(go(veed)).rejects.toThrow(/AI allowance/);
+      vi.stubEnv("ASSEMBLYAI_API_KEY", "");
+      await expect(go(veed)).rejects.toThrow(/isn't available here/);
+      expect(await keys(t)).toEqual([]);
+    });
+  });
+
   it("seeds the example once", async () => {
     const { t } = await scripted();
     await t.mutation(api.example.ensure);

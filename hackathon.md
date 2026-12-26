@@ -13,7 +13,7 @@
 - **Auth:** WorkOS AuthKit. Watching and voting need no account
 - **AI models:** openrouter/auto, assemblyai-tts-1-1, assemblyai-stt-3-7, fabric-2.0
 - **Started:** 2026-12-25T11:26:54Z
-- **Last updated:** 2026-12-26T03:18:00Z
+- **Last updated:** 2026-12-26T03:57:00Z
 
 ## Partner evidence
 
@@ -23,9 +23,9 @@
 - **Sentry:** catches browser and server errors, run live on the public site. Each pipeline step also sends a timing, checked live for the page-reading step (`src/main.tsx`, `convex/lib/sentry.ts`)
 - **WorkOS:** AuthKit sign-in, checked by Convex, so each person's debates stay in their own library. Run live on the public site (`src/lib/session.tsx`, `convex/auth.config.ts`, `convex/lib/identity.ts`)
 
-Wired in, but not yet run with a real key, so not counted in the stack above:
+Wired in, but no real clip made yet, so not counted in the stack above:
 
-- **Hedra:** optional clip service for voices, talking clips and generated portraits, used only when its key is set (`convex/lib/clips/hedra.ts`, `convex/lib/clips/index.ts`)
+- **Hedra:** optional clip service for voices, talking clips and generated portraits, used when its key is set or a visitor films on their own Hedra key. Its API has answered us, but no Hedra clip has been filmed (`convex/lib/clips/hedra.ts`, `convex/lib/clips/index.ts`)
 
 ## Log
 
@@ -69,3 +69,11 @@ Switched on WorkOS AuthKit sign-in, first locally and then on the live site. Fix
 Convex refusing valid sign-ins: WorkOS names the environment's default application
 as the issuer, whichever application a person signs in through. Anyone can still
 watch and vote signed out (`convex/auth.config.ts`, `src/lib/session.tsx`).
+
+### 2026-12-26
+Signed-in visitors can now film on their own VEED or Hedra key, with an estimated
+price shown first. The key is kept only while that debate films, then deleted, and
+never falls back to ours. Rehearsed both services against stand-in servers, filmed a
+real two-line VEED round this way, and saw both real services refuse a made-up key.
+Added 5 tests, 46 in all (`convex/lib/filming.ts`, `convex/render.ts`,
+`src/components/OwnKey.tsx`, `tests/pipeline.test.ts`).

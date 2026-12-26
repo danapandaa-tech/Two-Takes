@@ -4,6 +4,7 @@ import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalAction, type ActionCtx } from "./_generated/server";
 import { clipMaker } from "./lib/clips";
+import type { Filming } from "./lib/filming";
 import { clipService } from "./lib/providers";
 import { ClipError, download, type Media } from "./lib/clips/types";
 import { report, step } from "./lib/sentry";
@@ -17,13 +18,14 @@ const unpack = (e: unknown) =>
   e instanceof ClipError ? { code: e.code, retryable: e.retryable } : { code: "UNAVAILABLE", retryable: true };
 
 /** Error codes, in words a person can act on. */
-function explain(code: string, service: ClipService): string {
+function explain(code: string, service: ClipService, own = false): string {
   const { name, keys } = CLIP_SERVICES[service];
   switch (code) {
-    case "INSUFFICIENT_BALANCE": return `The ${name} API account is out of credit. Top it up, then retry.`;
+    case "KEY_GONE": return `Your ${name} key had already been cleared. Paste it again to carry on.`;
+    case "INSUFFICIENT_BALANCE": return `${own ? "Your" : "The"} ${name} API account is out of credit. Top it up, then retry.`;
     case "MODERATION_FAILED": return `${name}'s safety check turned this one down. Try different words or another presenter.`;
     case "UNAUTHORIZED":
-    case "PERMISSION_DENIED": return `${name} refused the API key. Check ${keys[0]}.`;
+    case "PERMISSION_DENIED": return own ? `${name} didn't accept your API key. Check it, then paste it again.` : `${name} refused the API key. Check ${keys[0]}.`;
     case "RESOURCE_EXHAUSTED": return `${name} is busy right now. Give it a minute, then retry.`;
     case "LOCAL_BACKEND": return `${name} can't reach files on this computer. Use a Convex cloud deployment to film real clips.`;
     case "MEDIA_UNREACHABLE": return `${name} couldn't fetch the picture or the voice. Retry usually fixes it.`;
@@ -33,6 +35,12 @@ function explain(code: string, service: ClipService): string {
     case "NOTHING_TO_SAY": return "There are no words to say in this line. Rewrite it, then try again.";
     default: return `${name} couldn't finish this clip. Retry usually fixes it.`;
   }
+}
+
+/** The film service for one clip, on whichever key is paying for it. */
+function makerFor({ service, own, key }: Filming) {
+  if (own && !key) throw new ClipError("The visitor's key is no longer here", "KEY_GONE", false);
+  return clipMaker(service, own ? key! : undefined);
 }
 
 /** Step 1 of a clip: the line, spoken in this presenter's voice. */
@@ -46,12 +54,13 @@ export const speak = internalAction({
       await ctx.scheduler.runAfter(0, internal.clips.film, { ...args, attempt: 1 });
       return;
     }
-    const service = clipService(), maker = clipMaker(service);
+    const { service, own } = data.filming;
     try {
-      const voice = await step(`${service}_generation`, { stage: "voice", model: maker.models().voice, attempt: args.attempt }, () =>
+      const maker = makerFor(data.filming);
+      const voice = await step(`${service}_generation`, { stage: "voice", model: maker.models().voice, own_key: own, attempt: args.attempt }, () =>
         maker.startVoice({ text: data.turn.text, voiceId: data.voiceId, heat: data.heat }),
       );
-      const job = { kind: "voice" as const, service, ...args };
+      const job = { kind: "voice" as const, service, own, ...args };
       if ("jobId" in voice) {
         await ctx.runMutation(internal.render.jobStarted, { ...job, externalId: voice.jobId });
         return;
@@ -60,7 +69,7 @@ export const speak = internalAction({
       const jobId = await ctx.runMutation(internal.render.jobStarted, { ...job, externalId: "instant", instant: true });
       await ctx.runMutation(internal.render.voiceReady, { jobId, audioId, durationMs: voice.durationMs });
     } catch (error) {
-      await refused(ctx, "voice", args, error);
+      await refused(ctx, "voice", args, error, data.filming);
     }
   },
 });
@@ -71,14 +80,15 @@ export const film = internalAction({
   handler: async (ctx, args) => {
     const data = await ctx.runQuery(internal.render.turnContext, { turnId: args.turnId, clipKey: args.clipKey });
     if (!data?.turn.audioId) return;
-    const service = clipService(), maker = clipMaker(service);
+    const { service, own } = data.filming;
     try {
-      const externalId = await step(`${service}_generation`, { stage: "video", model: maker.models().video, attempt: args.attempt }, () =>
+      const maker = makerFor(data.filming);
+      const externalId = await step(`${service}_generation`, { stage: "video", model: maker.models().video, own_key: own, attempt: args.attempt }, () =>
         maker.startVideo({ portrait: portraitOf(ctx, data.presenter), audio: stored(ctx, data.turn.audioId!), heat: data.heat }),
       );
-      await ctx.runMutation(internal.render.jobStarted, { kind: "video", externalId, service, ...args });
+      await ctx.runMutation(internal.render.jobStarted, { kind: "video", externalId, service, own, ...args });
     } catch (error) {
-      await refused(ctx, "video", args, error);
+      await refused(ctx, "video", args, error, data.filming);
     }
   },
 });
@@ -87,19 +97,20 @@ export const film = internalAction({
 export const poll = internalAction({
   args: { jobId: v.id("jobs") },
   handler: async (ctx, { jobId }) => {
-    const job = await ctx.runQuery(internal.render.jobContext, { jobId });
-    if (!job || job.status !== "running") return;
+    const found = await ctx.runQuery(internal.render.jobContext, { jobId });
+    if (!found || found.job.status !== "running") return;
+    const { job, key } = found;
     // Ask whoever took the job, even if the app has since switched service.
-    const service = job.service ?? "hedra";
+    const service = job.service ?? "hedra", own = job.own ?? false;
     try {
-      const now = await clipMaker(service).check(job.externalId);
+      const now = await makerFor({ service, own, key }).check(job.externalId);
       if (now.state === "running") {
         await ctx.runMutation(internal.render.jobWaiting, { jobId, progress: now.progress });
         return;
       }
       if (now.state === "failed") {
         await report(`${service}_generation`, `${job.kind} job failed: ${now.code}`, { code: now.code, kind: job.kind, attempt: job.attempt });
-        await ctx.runMutation(internal.render.jobFailed, { jobId, error: explain(now.code, service), retryable: now.retryable });
+        await ctx.runMutation(internal.render.jobFailed, { jobId, error: explain(now.code, service, own), retryable: now.retryable });
         return;
       }
       const storageId = await step(
@@ -116,7 +127,7 @@ export const poll = internalAction({
       console.error("clip poll failed", code, error);
       // A dropped connection says nothing about the job itself: keep following it.
       if (retryable) await ctx.runMutation(internal.render.jobWaiting, { jobId });
-      else await ctx.runMutation(internal.render.jobFailed, { jobId, error: explain(code, service), retryable: false });
+      else await ctx.runMutation(internal.render.jobFailed, { jobId, error: explain(code, service, own), retryable: false });
     }
   },
 });
@@ -145,10 +156,11 @@ export const draw = internalAction({
 
 async function refused(
   ctx: ActionCtx, kind: "voice" | "video", args: { turnId: Id<"turns">; clipKey: string; attempt: number }, error: unknown,
+  { service, own }: Filming,
 ) {
   const { code, retryable } = unpack(error);
   console.error(`${kind} submit failed`, code, error);
-  await ctx.runMutation(internal.render.submitFailed, { ...args, kind, error: explain(code, clipService()), retryable });
+  await ctx.runMutation(internal.render.submitFailed, { ...args, kind, error: explain(code, service, own), retryable });
 }
 
 const missing = () => new ClipError("Missing audio or portrait", "NOT_FOUND", false);

@@ -1,7 +1,6 @@
 "use node";
-import { VIDEO_MODELS, type Heat } from "../../../shared/formats";
-import { videoModel } from "../providers";
-import { ClipError, type ClipMaker } from "./types";
+import { VIDEO_MODELS, type Heat, type VideoModelId } from "../../../shared/formats";
+import { ClipError, without, type ClipMaker } from "./types";
 
 /** Small client for Hedra API v3. Contract: https://www.hedra.com/docs/openapi-v3.json */
 /** HEDRA_API_URL is only for running against a stand-in server in tests. */
@@ -29,17 +28,17 @@ interface HedraJob {
   error?: ErrorEnvelope | null;
 }
 
-async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
+async function call<T>(key: string, path: string, init: RequestInit = {}): Promise<T> {
   const response = await fetch(`${api()}${path}`, {
     ...init,
-    headers: { Authorization: `Key ${process.env.HEDRA_API_KEY}`, ...init.headers },
+    headers: { Authorization: `Key ${key}`, ...init.headers },
     signal: AbortSignal.timeout(60_000),
   });
   const body = await response.json().catch(() => null);
   if (!response.ok) {
     const e: ErrorEnvelope | undefined = body?.error;
     throw new ClipError(
-      e?.message ?? `Hedra answered ${response.status}`,
+      without(key, e?.message ?? `Hedra answered ${response.status}`),
       e?.code ?? "UNKNOWN",
       e?.retryable ?? (response.status === 429 || response.status >= 500),
     );
@@ -51,9 +50,9 @@ async function call<T>(path: string, init: RequestInit = {}): Promise<T> {
  * Start a job. If the connection drops we resend with the same idempotency key, so Hedra
  * hands back the first job instead of charging for a second one.
  */
-async function submit(model: string, input: Record<string, unknown>, idempotencyKey: string): Promise<string> {
+async function submit(key: string, model: string, input: Record<string, unknown>, idempotencyKey: string): Promise<string> {
   const send = () =>
-    call<{ job_id: string }>(`/models/${model}`, {
+    call<{ job_id: string }>(key, `/models/${model}`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ input, idempotency_key: idempotencyKey }),
@@ -65,10 +64,10 @@ async function submit(model: string, input: Record<string, unknown>, idempotency
     return (await send()).job_id;
   }
 }
-async function uploadFile(blob: Blob, name: string): Promise<MediaRef> {
+async function uploadFile(key: string, blob: Blob, name: string): Promise<MediaRef> {
   const form = new FormData();
   form.append("file", blob, name);
-  const { url } = await call<{ url: string }>("/files", { method: "POST", body: form });
+  const { url } = await call<{ url: string }>(key, "/files", { method: "POST", body: form });
   return { source: "url", url };
 }
 
@@ -78,18 +77,18 @@ const MANNER: Record<Heat, string> = {
   fierce: "Intense focus and emphatic gestures, never hostile.",
 };
 
-export const hedra: ClipMaker = {
-  models: () => ({ voice: VOICE_MODEL, video: VIDEO_MODELS[videoModel()].model, image: IMAGE_MODEL }),
+export const hedra = (key: string, film: VideoModelId): ClipMaker => ({
+  models: () => ({ voice: VOICE_MODEL, video: VIDEO_MODELS[film].model, image: IMAGE_MODEL }),
 
   startVoice: async ({ text, voiceId, heat }) => ({
-    jobId: await submit(VOICE_MODEL, { text, voice_id: voiceId, stability: 0.5, speed: heat === "fierce" ? 1.08 : 1 }, crypto.randomUUID()),
+    jobId: await submit(key, VOICE_MODEL, { text, voice_id: voiceId, stability: 0.5, speed: heat === "fierce" ? 1.08 : 1 }, crypto.randomUUID()),
   }),
 
   async startVideo({ portrait, audio, heat }) {
-    const { model, resolution } = VIDEO_MODELS[videoModel()];
+    const { model, resolution } = VIDEO_MODELS[film];
     const [audioRef, imageRef] = await Promise.all([
-      audio.blob().then((b) => uploadFile(b, "line.mp3")),
-      portrait.blob().then((b) => uploadFile(b, "presenter.jpg")),
+      audio.blob().then((b) => uploadFile(key, b, "line.mp3")),
+      portrait.blob().then((b) => uploadFile(key, b, "presenter.jpg")),
     ]);
     const input = {
       start_image: imageRef,
@@ -98,24 +97,25 @@ export const hedra: ClipMaker = {
       aspect_ratio: "16:9",
       prompt: `A presenter in a lively, good-natured debate speaks straight to camera. ${MANNER[heat]} Static camera.`,
     };
-    return await submit(model, input, crypto.randomUUID());
+    return await submit(key, model, input, crypto.randomUUID());
   },
 
-  startImage: ({ description, key }) =>
+  startImage: ({ description, key: once }) =>
     submit(
+      key,
       IMAGE_MODEL,
       {
         prompt: `Photorealistic medium close-up of an original, fictional adult video presenter: ${description}. Facing the camera, head and shoulders centred, mouth closed, hands out of frame, soft studio light, uncluttered background. Must not resemble any real or famous person. No text, logos or watermarks.`,
         aspect_ratio: "16:9",
         resolution: "1K",
       },
-      key,
+      once,
     ),
 
   async check(id) {
-    const now = await call<{ status: HedraJob["status"]; progress?: number | null }>(`/jobs/${id}/status`);
+    const now = await call<{ status: HedraJob["status"]; progress?: number | null }>(key, `/jobs/${id}/status`);
     if (now.status === "IN_QUEUE" || now.status === "IN_PROGRESS") return { state: "running", progress: now.progress ?? undefined };
-    const job = await call<HedraJob>(`/jobs/${id}`);
+    const job = await call<HedraJob>(key, `/jobs/${id}`);
     const output = job.outputs?.[0];
     if (job.status === "COMPLETED" && output?.status === "COMPLETED" && output.url) {
       return { state: "done", url: output.url, durationMs: output.duration_ms ?? undefined };
@@ -123,4 +123,4 @@ export const hedra: ClipMaker = {
     const problem = job.error ?? output?.error;
     return { state: "failed", code: problem?.code ?? "UNKNOWN", retryable: problem?.retryable ?? false };
   },
-};
+});

@@ -12,7 +12,7 @@ Built for [Build Break](https://buildbreak.sh) with Convex, AssemblyAI, Firecraw
 |---|---|---|
 | ![Script editor](docs/screens/script.jpg) | ![Progress board](docs/screens/board.jpg) | ![Share page with voting](docs/screens/share.jpg) |
 
-**Live:** https://two-takes-five.vercel.app. Watch [a debate filmed with VEED and AssemblyAI voices](https://two-takes-five.vercel.app/d/eyv7kj24gtvj). On the live site, page reading and script writing are real, and new debates use drawn, silent stand-in clips to protect the filming budget.
+**Live:** https://two-takes-five.vercel.app. Watch [a debate filmed with VEED and AssemblyAI voices](https://two-takes-five.vercel.app/d/eyv7kj24gtvj). On the live site, page reading and script writing are real. New debates play as a free demo with drawn, silent presenters, or you can film them for real on your own VEED or Hedra key.
 
 ## How it works
 
@@ -37,7 +37,7 @@ flowchart LR
 3. Pick a 45-second Short, a 90-second debate or a Lightning round, and how heated it gets.
 4. The script is written turn by turn. Edit, cut or rewrite before anything is filmed.
 5. Cast both sides: an original preset, your own photo, or someone new from a description (Hedra only).
-6. VEED or Hedra films one clip per turn. With VEED, AssemblyAI speaks the lines. Convex runs the jobs, retries failures and updates the board live.
+6. VEED or Hedra films one clip per turn, on the app's key or on yours. With VEED, AssemblyAI speaks the lines. Convex runs the jobs, retries failures and updates the board live.
 7. The player runs the clips as one split-screen show. Your browser can stitch them into a single MP4.
 
 ## Run it
@@ -62,6 +62,12 @@ npm run build
 ### Demo mode
 
 Any service without a key gets a stand-in, and the yellow **Demo mode** badge lists which ones. Add a key and that service goes live with no code change. In demo mode every link opens one sample source, and new clips use drawn, silent presenters.
+
+### Filming on your own key
+
+Signed-in visitors can film on their own VEED or Hedra account, whether or not the app has a film key. The page shows an estimated price first. With VEED, the voices still come from the app's AssemblyAI key, so each line counts towards `STEPS_DAILY_CAP`; the app's own filming budget is untouched.
+
+The key is stored in the Convex database only while that debate is filming, and is deleted when filming finishes, fails or gets stuck, or when the debate is deleted. No page can read it back, and it is kept out of logs, Sentry and scheduled job arguments. Whoever runs the Convex project could see it in the database during filming. Retrying a failed clip means pasting it again (`convex/lib/filming.ts`).
 
 ### Environment variables
 

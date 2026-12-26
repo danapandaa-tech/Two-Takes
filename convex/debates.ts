@@ -5,7 +5,9 @@ import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } fr
 import { format, heat, side } from "./schema";
 import { actor, ownDebate, requireActor } from "./lib/identity";
 import { debateTurns, dropTurnFiles, moveDebate } from "./lib/flow";
-import { beginRender, countPaidStep } from "./render";
+import { beginRender, countPaidStep, ownKey } from "./render";
+import { dropFilmKeys } from "./lib/filming";
+import { isLive } from "./lib/providers";
 import { ensurePresets } from "./presenters";
 import { exampleClip } from "../shared/example";
 import { normaliseUrl } from "../shared/safety";
@@ -124,7 +126,7 @@ export const get = query({
     const id = ctx.db.normalizeId("debates", args.id);
     const d = id && (await ctx.db.get("debates", id));
     if (!d || !owner || d.ownerId !== owner) return null;
-    return { ...(await publicView(ctx, d)), take: d.take ?? "", positions: d.positions ?? null, styleNotes: d.styleNotes ?? "" };
+    return { ...(await publicView(ctx, d)), take: d.take ?? "", positions: d.positions ?? null, styleNotes: d.styleNotes ?? "", ownKeyService: d.ownKeyService ?? null };
   },
 });
 
@@ -323,7 +325,7 @@ export const rematch = mutation({
 });
 
 export const retry = mutation({
-  args: { id: v.id("debates"), ...guest },
+  args: { id: v.id("debates"), ownKey: v.optional(ownKey), ...guest },
   handler: async (ctx, args) => {
     const d = await ownDebate(ctx, args.id, args.guestKey);
     if (d.status !== "failed") return;
@@ -344,7 +346,13 @@ export const retry = mutation({
         await ctx.scheduler.runAfter(0, internal.llm.writeScript, { debateId: d._id });
         return;
       default:
-        await beginRender(ctx, d);
+        // Their key was deleted when filming stopped. Without it, only a debate with nothing
+        // filmed yet may switch to the free demo: the app's own credit never takes over.
+        if (d.ownKeyService && !args.ownKey) {
+          const paid = (await debateTurns(ctx, d._id)).some((t) => t.status === "ready");
+          if (paid || isLive("clips")) throw new ConvexError("Paste your key again to film the rest.");
+        }
+        await beginRender(ctx, d, args.ownKey);
     }
   },
 });
@@ -360,6 +368,7 @@ export const remove = mutation({
       await ctx.db.delete("turns", turn._id);
     }
     if (d.takeAudioId) await ctx.storage.delete(d.takeAudioId);
+    await dropFilmKeys(ctx, d._id);
     await ctx.db.delete("debates", d._id);
     await ctx.scheduler.runAfter(0, internal.debates.sweepVotes, { debateId: d._id });
   },

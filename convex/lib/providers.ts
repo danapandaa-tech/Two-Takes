@@ -25,11 +25,16 @@ export function clipService(): ClipService {
 export const missingClipKeys = (): string[] => CLIP_SERVICES[clipService()].keys.filter((k) => !has(k));
 
 /** Set VIDEO_MODEL to trade quality for price. A name the service doesn't have means its default. */
-export function videoModel(): VideoModelId {
-  const service = clipService();
+export function videoModel(service: ClipService = clipService()): VideoModelId {
   const wanted = process.env.VIDEO_MODEL ?? "";
   const known = Object.hasOwn(VIDEO_MODELS, wanted) && VIDEO_MODELS[wanted as VideoModelId].service === service;
   return known ? (wanted as VideoModelId) : DEFAULT_VIDEO_MODEL[service];
+}
+
+/** What a visitor can film with on their own key. VEED needs our AssemblyAI key for the voices. */
+export function ownKeyModels(): Record<ClipService, VideoModelId | null> {
+  if (process.env.DEMO_MODE === "1") return { hedra: null, veed: null };
+  return { hedra: videoModel("hedra"), veed: isLive("assemblyai") ? videoModel("veed") : null };
 }
 
 const cents = (name: string, fallbackUsd: number) => {

@@ -60,6 +60,8 @@ export default defineSchema({
     contrarianPresenterId: v.optional(v.id("presenters")),
     /** When the person ticked "this is me, or I have permission" for an uploaded face. */
     faceConsentAt: v.optional(v.number()),
+    /** Set when the clips are filmed on the visitor's own account. The key itself is in filmKeys. */
+    ownKeyService: v.optional(clipServiceName),
     mocked: v.array(provider),
     votes: v.object({ you: v.number(), contrarian: v.number() }),
     rematchOf: v.optional(v.id("debates")),
@@ -119,6 +121,8 @@ export default defineSchema({
     clipKey: v.optional(v.string()),
     externalId: v.string(),
     service: v.optional(clipServiceName),
+    /** Running on the visitor's key, so only that key may ask about it. */
+    own: v.optional(v.boolean()),
     status: v.union(v.literal("running"), v.literal("done"), v.literal("failed")),
     progress: v.optional(v.number()),
     attempt: v.number(),
@@ -127,6 +131,13 @@ export default defineSchema({
   })
     .index("by_turn", ["turnId"])
     .index("by_presenter", ["presenterId"]),
+
+  /** A visitor's own film key, only while their debate is filming. See lib/filming.ts. */
+  filmKeys: defineTable({
+    debateId: v.id("debates"),
+    service: clipServiceName,
+    key: v.string(),
+  }).index("by_debate", ["debateId"]),
 
   votes: defineTable({
     debateId: v.id("debates"),

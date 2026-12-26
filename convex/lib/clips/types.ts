@@ -36,6 +36,8 @@ export class ClipError extends Error {
     super(message);
   }
 }
+/** Some services quote the key back when they refuse it. Error text goes to logs and Sentry. */
+export const without = (key: string, text: string) => (key ? text.replaceAll(key, "[key]") : text);
 export async function download(url: string): Promise<Blob> {
   // Signed storage link: never send an API key along with it.
   const response = await fetch(url, { signal: AbortSignal.timeout(120_000) });

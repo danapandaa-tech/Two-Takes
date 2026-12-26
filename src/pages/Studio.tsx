@@ -6,11 +6,12 @@ import { api } from "../../convex/_generated/api";
 import {
   FORMATS, HEATS, VIDEO_MODELS, durationFit, estimateRenderCents, estimateScriptSeconds, estimateTurnSeconds, formatClock,
   type FormatId, type Heat,
-  CLIP_SERVICES,
+  CLIP_SERVICES, type ClipService,
 } from "../../shared/formats";
 import type { DebateStatus } from "../../shared/pipeline";
 import { Casting } from "../components/Casting";
 import { Downloads } from "../components/Downloads";
+import { OwnKey } from "../components/OwnKey";
 import { Player } from "../components/Player";
 import { Recorder } from "../components/Recorder";
 import { Rematch } from "../components/Rematch";
@@ -279,6 +280,14 @@ function ScriptStep({ d }: { d: Debate }) {
       <Casting debateId={d._id} side="you" current={d.you?._id ?? null} busy={busy} />
       <Casting debateId={d._id} side="contrarian" current={d.contrarian?._id ?? null} busy={busy} />
 
+      {live && (live.ownKeyModels.veed || live.ownKeyModels.hedra) && (
+        <section className="own-key-box">
+          <h2 className="display cast-title">Film it with your own key</h2>
+          <p>{live.clips ? "Or film on our credit with the button below." : "Our own filming is switched off for now. The free demo below plays your debate with stand-in presenters."}</p>
+          <OwnKey textsFor={() => texts} busy={busy} onFilm={(ownKey) => act(async () => { for (const t of d.turns) await save(t); await render({ id: d._id, ownKey, ...who }); })} />
+        </section>
+      )}
+
       <div className="go-bar">
         <p>
           <strong className={`fit fit-${fit}`}>About {formatClock(seconds)}</strong>{" "}
@@ -286,7 +295,7 @@ function ScriptStep({ d }: { d: Debate }) {
           <span>{live?.clips ? `About $${cost.toFixed(2)} on ${CLIP_SERVICES[live.clipService].name} (${VIDEO_MODELS[live.videoModel].label})` : "Free in demo mode"}</span>
         </p>
         <div className="row">
-          <button className="btn btn-sun" disabled={busy} onClick={() => void act(async () => { for (const t of d.turns) await save(t); await render({ id: d._id, ...who }); })}>Roll cameras</button>
+          <button className="btn btn-sun" disabled={busy} onClick={() => void act(async () => { for (const t of d.turns) await save(t); await render({ id: d._id, ...who }); })}>{live && !live.clips ? "Play the free demo" : "Roll cameras"}</button>
           <button className="link" disabled={busy} onClick={() => void act(() => back({ id: d._id, step: "setup", ...who }))}>Rewrite it</button>
         </div>
       </div>
@@ -302,6 +311,13 @@ function Board({ d }: { d: Debate }) {
   const [error, setError] = useState("");
   const done = d.turns.filter((t) => t.status === "ready").length;
   const failed = d.status === "failed";
+  const live = useQuery(api.status.providers);
+  const [busy, setBusy] = useState(false);
+  const again = async (ownKey?: { service: ClipService; key: string }) => {
+    setBusy(true); setError("");
+    try { await retry({ id: d._id, ownKey, ...who }); } catch (e) { setError(message(e)); }
+    setBusy(false);
+  };
   return (
     <div>
       <h1 className="display" role="status">{failed ? "One more go?" : `${done} of ${d.turns.length} in the can`}</h1>
@@ -315,7 +331,14 @@ function Board({ d }: { d: Debate }) {
           </li>
         ))}
       </ol>
-      {failed && <button className="btn" onClick={() => retry({ id: d._id, ...who }).catch((e) => setError(message(e)))}>Retry the missing clips</button>}
+      {failed && d.ownKeyService && (
+        <>
+          <p>We deleted your key when filming stopped, so paste it again to carry on.{done > 0 && " If you switch service, every line is filmed again."}</p>
+          <OwnKey start={d.ownKeyService} busy={busy} onFilm={again} textsFor={(s) => d.turns.filter((t) => s !== d.ownKeyService || t.status !== "ready").map((t) => t.text)} />
+          {done === 0 && live && !live.clips && <button className="btn btn-line" disabled={busy} onClick={() => void again()}>Play the free demo instead</button>}
+        </>
+      )}
+      {failed && !d.ownKeyService && <button className="btn" disabled={busy} onClick={() => void again()}>Retry the missing clips</button>}
       {error && <p className="error" role="alert">{error}</p>}
     </div>
   );
@@ -325,6 +348,10 @@ function Watch({ d }: { d: Debate }) {
   const go = useNavigate();
   const link = `${location.origin}/d/${d.shareId}`;
   const [copied, setCopied] = useState(false);
+  const { who } = useSession();
+  const render = useMutation(api.render.start);
+  const [error, setError] = useState("");
+  const [busy, setBusy] = useState(false);
   return (
     <div className="watch">
       <h1 className="title title-big">{d.title}</h1>
@@ -338,6 +365,18 @@ function Watch({ d }: { d: Debate }) {
         <Vote show={d} />
         <div>
           <Downloads show={d} />
+          {d.mocked.includes("clips") && (
+            <section>
+              <h2>Film it for real</h2>
+              <p>This is the free demo. With your own key, the presenters really speak.</p>
+              <OwnKey textsFor={() => d.turns.map((t) => t.text)} busy={busy} onFilm={async (ownKey) => {
+                setBusy(true); setError("");
+                try { await render({ id: d._id, ownKey, ...who }); } catch (e) { setError(message(e)); }
+                setBusy(false);
+              }} />
+              {error && <p className="error" role="alert">{error}</p>}
+            </section>
+          )}
           <section>
             <h2>Not settled?</h2>
             {d.heat && <Rematch id={d._id} heat={d.heat} locked={d.source?.sensitive} onStart={(id) => go(`/studio/${id}`)} />}
