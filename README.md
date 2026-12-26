@@ -94,7 +94,7 @@ Server variables go in Convex with `npx convex env set NAME` (add `--prod` for p
 | `CLIP_PROVIDER` | Optional: `veed` or `hedra`. Without it, whichever has a key films, and Hedra if both do |
 | `VIDEO_MODEL` | Optional. VEED: `fabric-2.0` (default), `fabric-1.0-480p`, `fabric-2.0-1080p`. Hedra: `hedra-avatar` (default), `hedra-avatar-540p`, `omnihuman-15` |
 | `RENDER_DAILY_CAP_USD`, `RENDER_USER_DAILY_CAP_USD` | Optional spending limits per day. Default 15 for the app, 10 per person |
-| `STEPS_DAILY_CAP` | Optional. Page reads, transcripts and scripts per day for the whole app. Default 300 |
+| `STEPS_DAILY_CAP` | Optional. Page reads, transcripts, scripts, and lines filmed on visitors' own keys, per day for the whole app. Default 300 |
 | `ANTHROPIC_MODEL`, `OPENROUTER_MODEL` | Optional model overrides |
 | `DEMO_MODE` | Set to `1` to force every stand-in on |
 
