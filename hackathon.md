@@ -13,7 +13,7 @@
 - **Auth:** WorkOS AuthKit. Watching and voting need no account
 - **AI models:** openrouter/auto, assemblyai-tts-1-1, assemblyai-stt-3-7, fabric-2.0
 - **Started:** 2026-12-25T11:26:54Z
-- **Last updated:** 2026-12-26T03:57:00Z
+- **Last updated:** 2026-12-26T04:35:49Z
 
 ## Partner evidence
 
@@ -77,3 +77,11 @@ never falls back to ours. Rehearsed both services against stand-in servers, film
 real two-line VEED round this way, and saw both real services refuse a made-up key.
 Added 5 tests, 46 in all (`convex/lib/filming.ts`, `convex/render.ts`,
 `src/components/OwnKey.tsx`, `tests/pipeline.test.ts`).
+
+### 2026-12-26
+Added a 3-minute, 12-turn debate that films only on the visitor's own key, with a
+rough price on the format card and an estimate from the script before filming. Clips
+now queue when a service is busy. Rehearsed at full length with stand-in clips,
+including the queue and the single-MP4 download. The real script writer produced a
+12-turn script, but no real 3-minute film has been made. 51 tests in all
+(`shared/formats.ts`, `convex/render.ts`, `convex/clips.ts`, `src/pages/Studio.tsx`).

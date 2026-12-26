@@ -1,5 +1,5 @@
 export type Side = "you" | "contrarian";
-export type FormatId = "short" | "debate" | "lightning";
+export type FormatId = "short" | "debate" | "lightning" | "long";
 export type Heat = "friendly" | "spirited" | "fierce";
 export type TurnKind = "hook" | "case" | "rebuttal" | "close";
 
@@ -11,6 +11,8 @@ export interface FormatSpec {
   turns: number;
   maxWordsPerTurn: number;
   aspect: "9:16" | "16:9";
+  /** Too expensive for the app to pay for: filmed on the visitor's own key, or played as a demo. */
+  ownKeyOnly?: boolean;
 }
 
 export const FORMATS: Record<FormatId, FormatSpec> = {
@@ -40,6 +42,16 @@ export const FORMATS: Record<FormatId, FormatSpec> = {
     turns: 6,
     maxWordsPerTurn: 11,
     aspect: "16:9",
+  },
+  long: {
+    id: "long",
+    label: "3-minute debate",
+    blurb: "Landscape, twelve turns. The full argument, filmed on your own key.",
+    targetSec: 180,
+    turns: 12,
+    maxWordsPerTurn: 40,
+    aspect: "16:9",
+    ownKeyOnly: true,
   },
 };
 

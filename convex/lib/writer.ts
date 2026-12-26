@@ -2,7 +2,7 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { isLive } from "./providers";
 import { UserFacingError } from "./sentry";
-import { FORMATS, HEATS, type FormatId, type Heat } from "../../shared/formats";
+import { FORMATS, HEATS, estimateScriptSeconds, type FormatId, type Heat } from "../../shared/formats";
 import {
   MAX_COPIED_WORDS, extractJson, longestCopiedRun, parseScript, unsupportedNumbers, type DebateScript,
 } from "../../shared/script";
@@ -125,7 +125,7 @@ ${brief.contrarianPosition ? `<contrarian_position>${brief.contrarianPosition}</
 Write a ${f.label}: exactly ${f.turns} turns, alternating, YOU first. At most ${f.maxWordsPerTurn} words per turn, about ${f.targetSec} seconds in all.
 Tone: ${HEATS[brief.heat].label}. ${HEATS[brief.heat].prompt}
 
-- Turn 1 opens with a hook, then states the user's take faithfully.
+${brief.format === "long" ? `- This is a long debate, so use the time: 33 to ${f.maxWordsPerTurn} words in every turn. Each exchange raises a new point or tests the last one harder. Never repeat an argument.\n` : ""}- Turn 1 opens with a hook, then states the user's take faithfully.
 - The last turn says in one line what both sides agree on, then asks the audience a question.
 - hook: a line of at most 10 words for the title card.
 - agree: that one-line agreement. question: that audience question.
@@ -148,7 +148,11 @@ Tone: ${HEATS[brief.heat].label}. ${HEATS[brief.heat].prompt}
     const fix = problems.length ? `\n\nA previous draft was rejected. Fix this: ${problems.join(" ")}` : "";
     const script = parseScript(await askJson(system, prompt + fix, schema, "medium"), brief.format);
     problems = checkScript(script, brief);
-    if (problems.length === 0) return script;
+    // A thin draft gets one more go, but it's still a good debate if that comes back thin too.
+    const seconds = estimateScriptSeconds(script.turns.map((t) => t.text));
+    const thin = brief.format === "long" && attempt === 0 && seconds < f.targetSec * 0.8;
+    if (problems.length === 0 && !thin) return script;
+    if (thin) problems.push(`It only ran ${Math.round(seconds)} seconds. Write all ${f.turns} turns, each 33 to ${f.maxWordsPerTurn} words.`);
   }
   throw new UserFacingError("The draft kept straying from the source, so we stopped it. Retry, or tweak your take.");
 }

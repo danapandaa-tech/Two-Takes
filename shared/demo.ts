@@ -54,6 +54,20 @@ const DEMO_LINES: Record<FormatId, Omit<ScriptTurn, "kind">[]> = {
     { speaker: "you", basis: "opinion", text: "Fine. I'll time myself this week." },
     { speaker: "contrarian", basis: "opinion", text: "Finally, we agree. Will you post the result?" },
   ],
+  long: [
+    { speaker: "you", basis: "opinion", text: "AI makes me a better developer, and I don't care what the stopwatch says. I start projects I used to avoid, I stay curious for longer, and I finish the day with energy left. That counts for something." },
+    { speaker: "contrarian", basis: "source", text: "Lovely feeling. Let's test it. METR gave 16 experienced developers 246 real issues, and flipped a coin on whether AI was allowed. With AI, the work took 19% longer. That isn't a rounding error. That's most of a morning." },
+    { speaker: "you", basis: "source", text: "Look at who they were, though. These people had worked on those projects for years. They were already the fastest person in the room. Drop me into a codebase I've never opened, and I suspect that number moves." },
+    { speaker: "contrarian", basis: "source", text: "It might, and METR says so. But here's the part that keeps me up. Before starting, they predicted AI would save them 24%. Afterwards, slower, they still believed they'd gained about 20%. Their own gut was wrong twice." },
+    { speaker: "you", basis: "opinion", text: "So people are bad at estimating time. That isn't news, and it isn't AI's fault. I misjudge how long dinner takes. I don't stop cooking. I just stop promising everyone it will be ready at seven." },
+    { speaker: "contrarian", basis: "opinion", text: "But you don't bet your company on dinner. Teams are changing budgets, deadlines and hiring because this feels fast. If the people doing the work can't notice a slowdown, who exactly is going to tell the boss?" },
+    { speaker: "you", basis: "source", text: "Then tell the boss the rest of it. Those were early 2025 tools, and METR's own page now says the results are out of date. You're asking me to judge today's kit by a photo of last year's." },
+    { speaker: "contrarian", basis: "opinion", text: "I'm asking you to notice the pattern. Every new version arrives with the same promise and the same warm glow. Maybe this one really is quicker. My bet is you'd say so either way, and that's my whole problem." },
+    { speaker: "you", basis: "opinion", text: "Fine, but speed was never my main claim. Some mornings the blank page wins. With a tool that sketches a first attempt, I begin. A slow start still beats the brilliant piece of work I never got round to." },
+    { speaker: "contrarian", basis: "opinion", text: "That's your best argument, and I'll take it seriously. Starting matters. But then somebody has to read, fix and own what the tool wrote. If that quietly eats the afternoon, you've swapped a hard beginning for a longer ending." },
+    { speaker: "you", basis: "opinion", text: "Sometimes, yes. So I'd choose by the job. For strange code, dull chores and first drafts, I want the help. For the project I know by heart, maybe I close the window and trust my own two hands." },
+    { speaker: "contrarian", basis: "opinion", text: "Now that I can shake hands on. We agree on this much: measure it, don't guess. Take one task with AI and one without, and write down the times. So, honestly, which one do you think wins?" },
+  ],
 };
 
 /** The same argument from the other corner, for a demo rematch with the sides swapped. */
@@ -80,6 +94,20 @@ const SWAPPED_LINES: Record<FormatId, Omit<ScriptTurn, "kind">[]> = {
     { speaker: "contrarian", basis: "source", text: "With early 2025 tools. That's ancient." },
     { speaker: "you", basis: "opinion", text: "New tools, same old wishful thinking." },
     { speaker: "contrarian", basis: "opinion", text: "Then let's both use a clock. Deal?" },
+  ],
+  long: [
+    { speaker: "you", basis: "source", text: "I don't trust the feeling that AI makes me faster, because somebody checked. METR timed 16 experienced developers on 246 real issues. With AI allowed, the work took 19% longer. The feeling said one thing, and the clock said another." },
+    { speaker: "contrarian", basis: "source", text: "In projects they'd known for years. That's the hardest place on earth to help anyone. It's like handing a map to a taxi driver. METR says plainly that the result may not carry over to other developers." },
+    { speaker: "you", basis: "source", text: "Then look at the other number, because it's worse. They expected to be 24% faster. Afterwards they still believed they'd been about 20% faster. They couldn't feel the slowdown, even while they were sitting right in it." },
+    { speaker: "contrarian", basis: "opinion", text: "Fair hit. But maybe they were feeling something real and giving it the wrong name. Less strain, less dread, fewer dead ends. If a day costs you less, you'll call it quick, even when the clock disagrees." },
+    { speaker: "you", basis: "opinion", text: "Then call it pleasant, and I'll happily agree. What bothers me is that people sell it as speed. Managers cut deadlines on the strength of it, and somebody's evening pays for the gap between the promise and the clock." },
+    { speaker: "contrarian", basis: "source", text: "That's a problem with managers. And the evidence is ageing. Those were early 2025 tools, and METR now says the results are out of date. You don't judge phones by the first one you owned." },
+    { speaker: "you", basis: "opinion", text: "I'd judge the next one the same way, with a clock. New tools don't fix old wishful thinking. If this version really is quicker, a fair test will show it, and I'll be the first to cheer." },
+    { speaker: "contrarian", basis: "opinion", text: "And while you wait for the perfect test, the rest of us are learning. Knowing when to lean on a tool is a skill. You don't pick it up from the sidelines, holding a stopwatch and a raised eyebrow." },
+    { speaker: "you", basis: "opinion", text: "I'm not on the sidelines. I use it too. I just count the reading, the fixing and the second guessing. Leave those out, and of course it looks like magic. Put them in, and it looks like work." },
+    { speaker: "contrarian", basis: "opinion", text: "Work I'd have dodged, though. Some mornings the blank page wins. If a rough first attempt gets me moving, that's worth paying for. No stopwatch ever recorded the project that somebody was too tired to start." },
+    { speaker: "you", basis: "opinion", text: "That one I'll give you. Starting counts, and I can't put a number on it. But the moment you say faster, you owe me one. Say it helps you begin, and we have nothing left to fight about." },
+    { speaker: "contrarian", basis: "opinion", text: "Deal. Then we agree on this much: measure it, don't guess. Take one task with AI and one without, and write down the times before you form an opinion. Which one do you think wins?" },
   ],
 };
 

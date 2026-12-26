@@ -39,6 +39,9 @@ export function rollUp(turns: TurnStatus[]): { status: "rendering" | "ready" | "
 }
 
 export const MAX_ATTEMPTS = 3;
+/** A long debate can have more clips than a service films at once, so the rest queue: up to 20 minutes. */
+export const BUSY_WAIT_MS = 20_000;
+export const MAX_BUSY_WAITS = 60;
 /** Poll quickly at first, then ease off. */
 export function pollDelayMs(polls: number): number {
   return Math.min(4000 + polls * 1000, 15000);

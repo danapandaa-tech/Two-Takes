@@ -39,7 +39,7 @@ async function call<T>(key: string, path: string, init: RequestInit = {}): Promi
     const e: ErrorEnvelope | undefined = body?.error;
     throw new ClipError(
       without(key, e?.message ?? `Hedra answered ${response.status}`),
-      e?.code ?? "UNKNOWN",
+      response.status === 429 ? "RESOURCE_EXHAUSTED" : (e?.code ?? "UNKNOWN"),
       e?.retryable ?? (response.status === 429 || response.status >= 500),
     );
   }

@@ -213,6 +213,27 @@ describe("a debate from script to screen", () => {
       expect(await t.query(api.debates.get, { id, ...me })).toMatchObject({ status: "rendering", ownKeyService: "veed", mocked: ["llm"] });
     });
 
+    it("films a 3-minute debate on a visitor's key, never on ours", async () => {
+      const { t, id } = await scripted();
+      await t.run((ctx) => ctx.db.patch("debates", id, { format: "long" }));
+      vi.stubEnv("VEED_API_KEY", "vp_ours"); vi.stubEnv("RENDER_DAILY_CAP_USD", "50");
+      await expect(t.mutation(api.render.start, { id, ...me })).rejects.toThrow(/on your own VEED or Hedra key/);
+      await t.mutation(api.render.start, { id, ownKey: veed, ...me });
+      expect((await t.query(api.debates.get, { id, ...me }))?.status).toBe("rendering");
+    });
+
+    it("queues a clip while the service is full, without using up its attempts, and gives up in the end", async () => {
+      const { t } = await filming();
+      const turn = await firstTurn(t);
+      const refused = { turnId: turn._id, clipKey: turn.clipKey!, kind: "video" as const, attempt: 1, error: "Busy", retryable: true, busy: true };
+      const film = async () => (await t.run((ctx) => ctx.db.system.query("_scheduled_functions").order("desc").first()))!;
+      await t.mutation(internal.render.submitFailed, { ...refused, waits: 9 });
+      expect((await film()).args[0]).toMatchObject({ attempt: 1, waits: 10 });
+      expect((await firstTurn(t)).status).toBe("queued");
+      await t.mutation(internal.render.submitFailed, { ...refused, attempt: 3, waits: 60 });
+      expect((await firstTurn(t)).status).toBe("failed");
+    });
+
     it("turns away the wrong key, the wrong person and a spent allowance", async () => {
       const { t, id } = await scripted();
       const go = (ownKey: { service: "veed" | "hedra"; key: string }, who = me) => t.mutation(api.render.start, { id, ownKey, ...who });
@@ -221,7 +242,7 @@ describe("a debate from script to screen", () => {
       await expect(go({ service: "veed", key: "vp_two words here" })).rejects.toThrow(/Copy the whole key/);
       await expect(go(veed, other)).rejects.toThrow(/couldn't find/);
       vi.stubEnv("STEPS_DAILY_CAP", "2");
-      await expect(go(veed)).rejects.toThrow(/AI allowance/);
+      await expect(go(veed)).rejects.toThrow(/takes 3 steps.*2 are left/);
       vi.stubEnv("ASSEMBLYAI_API_KEY", "");
       await expect(go(veed)).rejects.toThrow(/isn't available here/);
       expect(await keys(t)).toEqual([]);

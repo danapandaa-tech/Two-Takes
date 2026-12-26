@@ -186,6 +186,10 @@ function SetupStep({ d }: { d: Debate }) {
   const write = useMutation(api.debates.writeScript);
   const back = useMutation(api.debates.backTo);
   const [format, setFormat] = useState<FormatId>(d.format ?? "short");
+  const models = useQuery(api.status.providers)?.ownKeyModels;
+  /** A rough price for a format, before there is a script to count. */
+  const guide = (seconds: number) =>
+    (["veed", "hedra"] as const).flatMap((s) => (models?.[s] ? [`$${Math.round((VIDEO_MODELS[models[s]].centsPerSec * seconds) / 100)} on ${CLIP_SERVICES[s].name}`] : [])).join(" or ");
   const [heat, setHeat] = useState<Heat>(d.source?.sensitive ? "friendly" : (d.heat ?? "spirited"));
   const [notes, setNotes] = useState(d.styleNotes);
   const [error, setError] = useState("");
@@ -199,7 +203,7 @@ function SetupStep({ d }: { d: Debate }) {
           <label key={f.id} className="option">
             <input type="radio" name="format" checked={format === f.id} onChange={() => setFormat(f.id)} />
             <i className={`shape shape-${f.id}`} aria-hidden="true"><b /><b /></i>
-            <strong>{f.label}</strong><span>{f.blurb}</span>
+            <strong>{f.label}</strong><span>{f.blurb}{f.ownKeyOnly && guide(f.targetSec) && ` About ${guide(f.targetSec)}.`}</span>
           </label>
         ))}
       </fieldset>
@@ -237,6 +241,7 @@ function ScriptStep({ d }: { d: Debate }) {
   const seconds = estimateScriptSeconds(texts);
   const format = d.format ?? "short";
   const fit = durationFit(seconds, format);
+  const ownOnly = Boolean(live?.clips && FORMATS[format].ownKeyOnly);
   const cost = live?.clips ? estimateRenderCents(texts, live.videoModel) / 100 : 0;
 
   const save = async (t: Debate["turns"][number]) => {
@@ -283,7 +288,7 @@ function ScriptStep({ d }: { d: Debate }) {
       {live && (live.ownKeyModels.veed || live.ownKeyModels.hedra) && (
         <section className="own-key-box">
           <h2 className="display cast-title">Film it with your own key</h2>
-          <p>{live.clips ? "Or film on our credit with the button below." : "Our own filming is switched off for now. The free demo below plays your debate with stand-in presenters."}</p>
+          <p>{ownOnly ? `A ${FORMATS[format].label} is too long for our filming budget, so it films on your account.` : live.clips ? "Or film on our credit with the button below." : "Our own filming is switched off for now. The free demo below plays your debate with stand-in presenters."}</p>
           <OwnKey textsFor={() => texts} busy={busy} onFilm={(ownKey) => act(async () => { for (const t of d.turns) await save(t); await render({ id: d._id, ownKey, ...who }); })} />
         </section>
       )}
@@ -292,10 +297,10 @@ function ScriptStep({ d }: { d: Debate }) {
         <p>
           <strong className={`fit fit-${fit}`}>About {formatClock(seconds)}</strong>{" "}
           {fit === "long" ? `Long for a ${FORMATS[format].label}. Trim a line or two.` : fit === "short" ? "On the short side, which is fine." : "Just right for this format."}
-          <span>{live?.clips ? `About $${cost.toFixed(2)} on ${CLIP_SERVICES[live.clipService].name} (${VIDEO_MODELS[live.videoModel].label})` : "Free in demo mode"}</span>
+          <span>{ownOnly ? "Films on your own key" : live?.clips ? `About $${cost.toFixed(2)} on ${CLIP_SERVICES[live.clipService].name} (${VIDEO_MODELS[live.videoModel].label})` : "Free in demo mode"}</span>
         </p>
         <div className="row">
-          <button className="btn btn-sun" disabled={busy} onClick={() => void act(async () => { for (const t of d.turns) await save(t); await render({ id: d._id, ...who }); })}>{live && !live.clips ? "Play the free demo" : "Roll cameras"}</button>
+          {!ownOnly && <button className="btn btn-sun" disabled={busy} onClick={() => void act(async () => { for (const t of d.turns) await save(t); await render({ id: d._id, ...who }); })}>{live && !live.clips ? "Play the free demo" : "Roll cameras"}</button>}
           <button className="link" disabled={busy} onClick={() => void act(() => back({ id: d._id, step: "setup", ...who }))}>Rewrite it</button>
         </div>
       </div>
@@ -321,7 +326,7 @@ function Board({ d }: { d: Debate }) {
   return (
     <div>
       <h1 className="display" role="status">{failed ? "One more go?" : `${done} of ${d.turns.length} in the can`}</h1>
-      <p>{failed ? d.error : "Each turn lights up when its clip is finished. You can leave: we'll keep filming."}</p>
+      <p>{failed ? d.error : "Each turn lights up when its clip is finished. You can leave: we'll keep filming." + (d.turns.length > 8 ? " A long debate can take a while, because clips may have to queue." : "")}</p>
       <ol className="board">
         {d.turns.map((t) => (
           <li key={t._id} className={`tile tile-${t.speaker}`} data-status={t.status}>

@@ -8,8 +8,8 @@ import { ownDebate } from "./lib/identity";
 import { debateTurns, moveDebate, settle } from "./lib/flow";
 import { dailyCapCents, dailyStepCap, isLive, personCapCents, videoModel } from "./lib/providers";
 import { buildCues, estimateWords } from "../shared/captions";
-import { estimateRenderCents, estimateTurnSeconds } from "../shared/formats";
-import { MAX_ATTEMPTS, MAX_POLLS, pollDelayMs } from "../shared/pipeline";
+import { FORMATS, estimateRenderCents, estimateTurnSeconds } from "../shared/formats";
+import { BUSY_WAIT_MS, MAX_ATTEMPTS, MAX_BUSY_WAITS, MAX_POLLS, pollDelayMs } from "../shared/pipeline";
 import { distinctVoice } from "../shared/presenters";
 
 /** A visitor's own key, to film on their account instead of the app's. */
@@ -47,6 +47,10 @@ export async function countPaidStep(ctx: MutationCtx, steps = 1) {
   const day = new Date().toISOString().slice(0, 10);
   const row = await ctx.db.query("spend").withIndex("by_day_scope", (q) => q.eq("day", day).eq("scope", "steps")).unique();
   const count = (row?.cents ?? 0) + steps;
+  const left = dailyStepCap() - (count - steps);
+  if (steps > 1 && left > 0 && left < steps) {
+    throw new ConvexError(`Filming this takes ${steps} steps of a daily allowance everyone shares, and ${left} are left today. Your script is saved, so come back tomorrow or trim it.`);
+  }
   if (count > dailyStepCap()) throw new ConvexError("Two Takes has used up today's AI allowance. You can still watch and vote, or come back tomorrow.");
   if (row) await ctx.db.patch("spend", row._id, { cents: count });
   else await ctx.db.insert("spend", { day, scope: "steps", cents: count });
@@ -55,6 +59,9 @@ export async function countPaidStep(ctx: MutationCtx, steps = 1) {
 export async function beginRender(ctx: MutationCtx, d: Doc<"debates">, given?: OwnKey) {
   const own = given && checkOwnKey(given);
   const live = own !== undefined || isLive("clips");
+  if (live && !own && d.format && FORMATS[d.format].ownKeyOnly) {
+    throw new ConvexError(`A ${FORMATS[d.format].label} films on your own VEED or Hedra key. Add your key to film it.`);
+  }
   const model = videoModel(own?.service);
   const you = d.youPresenterId && (await ctx.db.get("presenters", d.youPresenterId));
   const other = d.contrarianPresenterId && (await ctx.db.get("presenters", d.contrarianPresenterId));
@@ -257,8 +264,20 @@ export const submitFailed = internalMutation({
   args: {
     turnId: v.id("turns"), clipKey: v.string(), kind: v.union(v.literal("voice"), v.literal("video")),
     attempt: v.number(), error: v.string(), retryable: v.boolean(),
+    /** Turned away because too much is running at once. Nothing started, so waiting is free. */
+    busy: v.optional(v.boolean()), waits: v.optional(v.number()),
   },
-  handler: async (ctx, a) => await retryOrFail(ctx, a.turnId, a.clipKey, a.kind, a.attempt, a.error, a.retryable),
+  handler: async (ctx, a) => {
+    const waits = a.waits ?? 0;
+    if (a.busy && waits < MAX_BUSY_WAITS) {
+      if (!(await current(ctx, a.turnId, a.clipKey))) return;
+      await ctx.scheduler.runAfter(BUSY_WAIT_MS, a.kind === "voice" ? internal.clips.speak : internal.clips.film, {
+        turnId: a.turnId, clipKey: a.clipKey, attempt: a.attempt, waits: waits + 1,
+      });
+      return;
+    }
+    await retryOrFail(ctx, a.turnId, a.clipKey, a.kind, a.attempt, a.error, a.retryable);
+  },
 });
 
 export const voiceReady = internalMutation({

@@ -2,7 +2,7 @@ import { defineSchema, defineTable } from "convex/server";
 import { v } from "convex/values";
 
 export const side = v.union(v.literal("you"), v.literal("contrarian"));
-export const format = v.union(v.literal("short"), v.literal("debate"), v.literal("lightning"));
+export const format = v.union(v.literal("short"), v.literal("debate"), v.literal("lightning"), v.literal("long"));
 export const heat = v.union(v.literal("friendly"), v.literal("spirited"), v.literal("fierce"));
 export const basis = v.union(v.literal("source"), v.literal("opinion"));
 export const turnKind = v.union(v.literal("hook"), v.literal("case"), v.literal("rebuttal"), v.literal("close"));

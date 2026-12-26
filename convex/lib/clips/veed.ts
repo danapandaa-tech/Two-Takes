@@ -57,7 +57,7 @@ async function call(key: string, path: string, body?: Record<string, unknown>): 
   const answer = await response.json().catch(() => null);
   if (!response.ok) {
     const e = answer?.error;
-    const known = translate(e?.code);
+    const known = response.status === 429 ? CODES.rate_limited : translate(e?.code);
     throw new ClipError(without(key, e?.message ?? `VEED answered ${response.status}`), known.code, known.retryable || (!body && response.status >= 500));
   }
   return answer.data;
@@ -76,8 +76,8 @@ export const veed = (key: string, film: VideoModelId): ClipMaker => ({
       return { audio: new Blob([new Uint8Array(spoken.audio)], { type: "audio/mpeg" }), durationMs: spoken.audioDurationMs };
     } catch (error) {
       if (!(error instanceof TextToSpeechError)) throw error;
-      const code = error.status === 401 || error.status === 403 ? "VOICE_UNAUTHORIZED" : error.status === 402 ? "VOICE_BALANCE" : "VOICE_FAILED";
-      throw new ClipError(error.message, code, code === "VOICE_FAILED" && (error.retryable ?? false));
+      const code = error.status === 401 || error.status === 403 ? "VOICE_UNAUTHORIZED" : error.status === 402 ? "VOICE_BALANCE" : error.status === 429 ? "VOICE_BUSY" : "VOICE_FAILED";
+      throw new ClipError(error.message, code, code === "VOICE_BUSY" || (code === "VOICE_FAILED" && (error.retryable ?? false)));
     }
   },
 

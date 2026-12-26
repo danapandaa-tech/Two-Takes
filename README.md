@@ -34,7 +34,7 @@ flowchart LR
 
 1. Firecrawl turns the link into clean text, and the app shows three bullets on what the source says.
 2. You record 15 to 90 seconds or type. AssemblyAI transcribes, and you can edit the result. You can also ask for two opposing sides to pick from.
-3. Pick a 45-second Short, a 90-second debate or a Lightning round, and how heated it gets.
+3. Pick a 45-second Short, a 90-second debate, a Lightning round or a 3-minute debate, and how heated it gets. The 3-minute debate films only on your own key.
 4. The script is written turn by turn. Edit, cut or rewrite before anything is filmed.
 5. Cast both sides: an original preset, your own photo, or someone new from a description (Hedra only).
 6. VEED or Hedra films one clip per turn, on the app's key or on yours. With VEED, AssemblyAI speaks the lines. Convex runs the jobs, retries failures and updates the board live.
@@ -68,6 +68,8 @@ Any service without a key gets a stand-in, and the yellow **Demo mode** badge li
 Signed-in visitors can film on their own VEED or Hedra account, whether or not the app has a film key. The page shows an estimated price first. With VEED, the voices still come from the app's AssemblyAI key, so each line counts towards `STEPS_DAILY_CAP`; the app's own filming budget is untouched.
 
 The key is stored in the Convex database only while that debate is filming, and is deleted when filming finishes, fails or gets stuck, or when the debate is deleted. No page can read it back, and it is kept out of logs, Sentry and scheduled job arguments. Whoever runs the Convex project could see it in the database during filming. Retrying a failed clip means pasting it again (`convex/lib/filming.ts`).
+
+The 3-minute debate only films this way, at roughly $18 on VEED or $9 on Hedra by our estimate. Filming it uses 12 steps of `STEPS_DAILY_CAP`. If the service says too much is running at once, the remaining clips queue for up to about 20 minutes. Where the app has no film key of its own, it can also play as a free demo.
 
 ### Environment variables
 

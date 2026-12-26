@@ -13,7 +13,7 @@ import { PRESET_IMAGES } from "./presetImages";
 import { CLIP_SERVICES, type ClipService } from "../shared/formats";
 import { PRESENTER_RULE } from "../shared/safety";
 
-const turnArgs = { turnId: v.id("turns"), clipKey: v.string(), attempt: v.number() };
+const turnArgs = { turnId: v.id("turns"), clipKey: v.string(), attempt: v.number(), waits: v.optional(v.number()) };
 const unpack = (e: unknown) =>
   e instanceof ClipError ? { code: e.code, retryable: e.retryable } : { code: "UNAVAILABLE", retryable: true };
 
@@ -31,6 +31,7 @@ function explain(code: string, service: ClipService, own = false): string {
     case "MEDIA_UNREACHABLE": return `${name} couldn't fetch the picture or the voice. Retry usually fixes it.`;
     case "VOICE_UNAUTHORIZED": return "AssemblyAI refused the API key for this voice. Check ASSEMBLYAI_API_KEY.";
     case "VOICE_BALANCE": return "The AssemblyAI account is out of credit. Top it up, then retry.";
+    case "VOICE_BUSY": return "AssemblyAI is busy right now. Give it a minute, then retry.";
     case "VOICE_FAILED": return "AssemblyAI couldn't speak this line. Retry usually fixes it.";
     case "NOTHING_TO_SAY": return "There are no words to say in this line. Rewrite it, then try again.";
     default: return `${name} couldn't finish this clip. Retry usually fixes it.`;
@@ -46,7 +47,7 @@ function makerFor({ service, own, key }: Filming) {
 /** Step 1 of a clip: the line, spoken in this presenter's voice. */
 export const speak = internalAction({
   args: turnArgs,
-  handler: async (ctx, args) => {
+  handler: async (ctx, { waits, ...args }) => {
     const data = await ctx.runQuery(internal.render.turnContext, { turnId: args.turnId, clipKey: args.clipKey });
     if (!data) return;
     if (data.turn.audioId) {
@@ -69,7 +70,7 @@ export const speak = internalAction({
       const jobId = await ctx.runMutation(internal.render.jobStarted, { ...job, externalId: "instant", instant: true });
       await ctx.runMutation(internal.render.voiceReady, { jobId, audioId, durationMs: voice.durationMs });
     } catch (error) {
-      await refused(ctx, "voice", args, error, data.filming);
+      await refused(ctx, "voice", args, error, data.filming, waits);
     }
   },
 });
@@ -77,7 +78,7 @@ export const speak = internalAction({
 /** Step 2: the presenter's portrait, performing that audio. */
 export const film = internalAction({
   args: turnArgs,
-  handler: async (ctx, args) => {
+  handler: async (ctx, { waits, ...args }) => {
     const data = await ctx.runQuery(internal.render.turnContext, { turnId: args.turnId, clipKey: args.clipKey });
     if (!data?.turn.audioId) return;
     const { service, own } = data.filming;
@@ -88,7 +89,7 @@ export const film = internalAction({
       );
       await ctx.runMutation(internal.render.jobStarted, { kind: "video", externalId, service, own, ...args });
     } catch (error) {
-      await refused(ctx, "video", args, error, data.filming);
+      await refused(ctx, "video", args, error, data.filming, waits);
     }
   },
 });
@@ -156,12 +157,15 @@ export const draw = internalAction({
 
 async function refused(
   ctx: ActionCtx, kind: "voice" | "video", args: { turnId: Id<"turns">; clipKey: string; attempt: number }, error: unknown,
-  { service, own }: Filming,
+  { service, own }: Filming, waits = 0,
 ) {
   const { code, retryable } = unpack(error);
   console.error(`${kind} submit failed`, code, error);
-  await ctx.runMutation(internal.render.submitFailed, { ...args, kind, error: explain(code, service, own), retryable });
+  await ctx.runMutation(internal.render.submitFailed, { ...args, kind, error: explain(code, service, own), retryable, busy: BUSY.has(code), waits });
 }
+
+/** The service refused because of how much is running, so no job started. */
+const BUSY = new Set(["RESOURCE_EXHAUSTED", "VOICE_BUSY"]);
 
 const missing = () => new ClipError("Missing audio or portrait", "NOT_FOUND", false);
 function stored(ctx: ActionCtx, id: Id<"_storage">): Media {

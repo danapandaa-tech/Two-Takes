@@ -28,6 +28,15 @@ describe("duration estimate", () => {
     const s = estimateScriptSeconds(demoScript(f).turns.map((t) => t.text));
     expect(durationFit(s, f)).toBe("good");
   });
+  it("gives the long demo three real minutes, both ways round", () => {
+    for (const take of [undefined, DEMO_POSITIONS.contrarian]) {
+      const lines = demoScript("long", take).turns.map((t) => t.text);
+      const seconds = estimateScriptSeconds(lines);
+      expect(lines).toHaveLength(12);
+      expect(seconds).toBeGreaterThan(160);
+      expect(seconds).toBeLessThan(200);
+    }
+  });
   it("prices a render by the second", () => {
     expect(estimateRenderCents(["Yes."], "hedra-avatar")).toBe(10);
     expect(estimateRenderCents(["Yes."], "omnihuman-15")).toBe(32);
