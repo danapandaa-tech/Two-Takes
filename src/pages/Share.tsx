@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api } from "../../convex/_generated/api";
 import { EXAMPLE_SHARE_ID } from "../../shared/example";
+import { Downloads } from "../components/Downloads";
 import { Player } from "../components/Player";
 import { SourceCard } from "../components/SourceCard";
 import { Vote } from "../components/Vote";
@@ -50,6 +51,7 @@ function Page({ show }: { show: Show }) {
       <Player show={show} />
       <div className="share-side">
         <Vote show={show} />
+        <Downloads show={show} />
         {show.source && <SourceCard source={show.source} open example={show.example} />}
         <p className="row">
           <button className="btn btn-line" onClick={share}>{copied ? "Link copied" : "Share this debate"}</button>

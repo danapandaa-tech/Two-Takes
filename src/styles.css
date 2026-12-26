@@ -348,6 +348,8 @@ textarea { resize: vertical; field-sizing: content; }
   .watch:has(.player-vertical) .share-box { grid-column: 2; }
   .watch:has(.player-vertical) .watch-more { grid-column: 2; grid-template-columns: minmax(0, 1fr); align-content: start; }
 }
+.downloads { display: grid; gap: 0.7rem; justify-items: start; }
+.downloads p { margin: 0; }
 .file-links { display: flex; flex-wrap: wrap; gap: 0 1.1rem; font-size: 0.9375rem; align-items: center; }
 .file-links a { font-weight: 600; padding: 0.6rem 0; }
 .building { display: grid; gap: 0.3rem; width: 100%; justify-items: start; }
