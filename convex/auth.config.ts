@@ -1,5 +1,8 @@
 // WorkOS AuthKit. Convex insists that any variable read here has a value, so demo mode
 // sets WORKOS_CLIENT_ID to "demo", which means "no WorkOS yet, use guest sessions".
+//
+// Use the client ID of the WorkOS environment's default application here, even when the site signs
+// people in through another one: WorkOS puts the default ID in the issuer of every token.
 const value = process.env.WORKOS_CLIENT_ID;
 const clientId = value && value !== "demo" ? value : undefined;
 

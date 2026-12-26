@@ -4,7 +4,7 @@
 
 You give Two Takes an article and an opinion. It reads the page, writes a short debate, and films two presenters arguing it out: one makes your case, the other makes the strongest fair case against it. You get a split-screen video with captions, a share page, and a live vote on who won.
 
-Built for [Build Break](https://buildbreak.sh) with Convex, AssemblyAI, Firecrawl and Sentry. WorkOS sign-in and Hedra are wired in and switch on when their keys are added. Presenters are filmed by [VEED](https://api.veed.io) or [Hedra](https://www.hedra.com), whichever has a key. The build log is in [hackathon.md](hackathon.md).
+Built for [Build Break](https://buildbreak.sh) with Convex, AssemblyAI, Firecrawl, Sentry and WorkOS. Hedra is wired in and switches on when its key is added. Presenters are filmed by [VEED](https://api.veed.io) or [Hedra](https://www.hedra.com), whichever has a key. The build log is in [hackathon.md](hackathon.md).
 
 ![Landing page with the example debate](docs/screens/landing.jpg)
 
@@ -78,7 +78,7 @@ Server variables go in Convex with `npx convex env set NAME` (add `--prod` for p
 
 | Name | What it's for |
 |---|---|
-| `WORKOS_CLIENT_ID` | Must always have a value. `demo` means guest sessions |
+| `WORKOS_CLIENT_ID` | Must always have a value. `demo` means guest sessions. For WorkOS, use the client ID of the environment's default application, even if `VITE_WORKOS_CLIENT_ID` is another one |
 | `VEED_API_KEY` | Talking clips on VEED Fabric. Needs `ASSEMBLYAI_API_KEY` too, for the voices |
 | `HEDRA_API_KEY` | Talking clips, voices and generated portraits on Hedra |
 | `ASSEMBLYAI_API_KEY` | Transcribing takes, timing captions, and presenter voices with VEED |

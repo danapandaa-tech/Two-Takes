@@ -8,12 +8,12 @@
 - **Frontend:** Vercel
 - **Convex deployment:** https://greedy-egret-641.convex.cloud
 - **Components:** none
-- **Partner stack:** convex, firecrawl, assemblyai, sentry
+- **Partner stack:** convex, firecrawl, assemblyai, sentry, workos
 - **Convex features:** schema, tables, indexes, queries, mutations, actions, scheduled functions, crons, file storage, realtime queries
-- **Auth:** none (guest sessions; WorkOS AuthKit is wired in but not switched on)
+- **Auth:** WorkOS AuthKit. Watching and voting need no account
 - **AI models:** openrouter/auto, assemblyai-tts-1-1, assemblyai-stt-3-7, fabric-2.0
 - **Started:** 2026-12-25T11:26:54Z
-- **Last updated:** 2026-12-25T22:33:44Z
+- **Last updated:** 2026-12-26T03:18:00Z
 
 ## Partner evidence
 
@@ -21,10 +21,10 @@
 - **Firecrawl:** reads the pasted link into clean text, run live (`convex/scrape.ts`)
 - **AssemblyAI:** gives the presenters their voices and times the captions, run live. It also transcribes spoken takes, which has only been tested with a stand-in (`convex/transcribe.ts`, `convex/lib/clips/veed.ts`)
 - **Sentry:** catches browser and server errors, run live on the public site. Each pipeline step also sends a timing, checked live for the page-reading step (`src/main.tsx`, `convex/lib/sentry.ts`)
+- **WorkOS:** AuthKit sign-in, checked by Convex, so each person's debates stay in their own library. A person has signed in and started a debate on the development copy, and the same setup is on the live site (`src/lib/session.tsx`, `convex/auth.config.ts`, `convex/lib/identity.ts`)
 
 Wired in, but not yet run with a real key, so not counted in the stack above:
 
-- **WorkOS:** AuthKit sign-in when a client ID is set, guest sessions otherwise (`src/lib/session.tsx`, `convex/auth.config.ts`)
 - **Hedra:** optional clip service for voices, talking clips and generated portraits, used only when its key is set (`convex/lib/clips/hedra.ts`, `convex/lib/clips/index.ts`)
 
 ## Log
@@ -63,3 +63,9 @@ live site shows the filmed debate, and new debates there use stand-in clips
 Switched on Sentry for the live site and checked it with a test error in the browser,
 a real unreadable page on the server and a timed page read
 (`src/main.tsx`, `convex/lib/sentry.ts`).
+
+### 2026-12-26
+Switched on WorkOS AuthKit sign-in, first locally and then on the live site. Fixed
+Convex refusing valid sign-ins: WorkOS names the environment's default application
+as the issuer, whichever application a person signs in through. Anyone can still
+watch and vote signed out (`convex/auth.config.ts`, `src/lib/session.tsx`).

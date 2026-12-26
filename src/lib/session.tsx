@@ -63,6 +63,11 @@ export function SessionProvider({ children }: { children: ReactNode }) {
   return (
     <AuthKitProvider
       clientId={clientId}
+      // Without our own auth domain, WorkOS's session cookie is third-party and some browsers block it.
+      // This keeps the session in local storage, so people stay signed in after a reload.
+      devMode
+      // On this computer, go through Vite's proxy (vite.config.ts), so WorkOS needs no CORS entry for localhost.
+      {...(import.meta.env.DEV ? { apiHostname: location.hostname, port: Number(location.port), https: false } : {})}
       redirectUri={(import.meta.env.VITE_WORKOS_REDIRECT_URI as string | undefined) || `${location.origin}/callback`}
       onRedirectCallback={({ state }) => {
         const to = typeof state?.returnTo === "string" && /^\/(?!\/)/.test(state.returnTo) ? state.returnTo : "/studio";
